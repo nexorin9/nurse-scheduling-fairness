@@ -1,0 +1,32 @@
+# Environment
+.env
+venv/
+.venv/
+env/
+
+# Data and logs
+data/
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Build
+dist/
+build/
+coverage/
+*.egg
+
+# Others
+score.json
+.DS_Store
+*.tmp
+*.temp

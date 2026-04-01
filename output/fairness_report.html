@@ -1,0 +1,1715 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理排班公平性报告 - </title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .header .subtitle {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .stat-card .label {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #1890ff;
+        }
+
+        .stat-card .value.warning {
+            color: #faad14;
+        }
+
+        .stat-card .value.danger {
+            color: #ff4d4f;
+        }
+
+        .stat-card .value.success {
+            color: #52c41a;
+        }
+
+        .stat-card .unit {
+            font-size: 14px;
+            color: #999;
+            margin-left: 4px;
+        }
+
+        .section {
+            background: white;
+            border-radius: 10px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .gauge-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+        }
+
+        .gauge-wrapper {
+            position: relative;
+            width: 220px;
+            height: 140px;
+        }
+
+        .gauge-wrapper canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .gauge-value {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .gauge-label {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .ranking-table th {
+            background: #fafafa;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e8e8e8;
+        }
+
+        .ranking-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .ranking-table tr:hover {
+            background: #fafafa;
+        }
+
+        .rank-badge {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            line-height: 28px;
+            text-align: center;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .rank-badge.top {
+            background: #fff1f0;
+            color: #ff4d4f;
+        }
+
+        .rank-badge.bottom {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .score-bar {
+            display: inline-block;
+            width: 100px;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+
+        .score-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .score-bar-fill.high {
+            background: linear-gradient(90deg, #ff4d4f, #ff7875);
+        }
+
+        .score-bar-fill.medium {
+            background: linear-gradient(90deg, #faad14, #ffc53d);
+        }
+
+        .score-bar-fill.low {
+            background: linear-gradient(90deg, #52c41a, #73d13d);
+        }
+
+        .dept-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .dept-tab {
+            padding: 8px 16px;
+            border: 1px solid #d9d9d9;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .dept-tab:hover {
+            border-color: #1890ff;
+            color: #1890ff;
+        }
+
+        .dept-tab.active {
+            background: #1890ff;
+            border-color: #1890ff;
+            color: white;
+        }
+
+        .dept-content {
+            display: none;
+        }
+
+        .dept-content.active {
+            display: block;
+        }
+
+        .breakdown-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #f0f0f0;
+        }
+
+        .breakdown-item:last-child {
+            border-bottom: none;
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            font-size: 12px;
+            padding: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .stat-card .value {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部信息 -->
+        <div class="header">
+            <h1>护理排班公平性报告</h1>
+            <div class="subtitle">
+                生成时间：2026-04-01 10:22:18 |
+                数据范围：30 名护士，10950 条记录 |
+                
+                共 6 个科室
+                
+            </div>
+        </div>
+
+        <!-- 整体统计 -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="label">整体基尼系数</div>
+                <div class="value danger">
+                    0.469
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="label">综合公平性评分</div>
+                <div class="value danger">
+                    53.1<span class="unit">分</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="label">护士总人数</div>
+                <div class="value">30</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">平均苦值</div>
+                <div class="value">46.4</div>
+            </div>
+        </div>
+
+        <!-- 苦值分布直方图 -->
+        <div class="section">
+            <h2 class="section-title">苦值分布</h2>
+            <div class="chart-container" style="height: 350px;">
+                <canvas id="burdenHistogram"></canvas>
+            </div>
+        </div>
+
+        <!-- 月度苦值趋势 -->
+        
+        <div class="section">
+            <h2 class="section-title">月度苦值趋势</h2>
+            <div class="charts-grid">
+                <div>
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">月度平均苦值趋势</h3>
+                    <div class="chart-container" style="height: 300px;">
+                        <canvas id="burdenTrendChart"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">月度公平性评分趋势</h3>
+                    <div class="chart-container" style="height: 300px;">
+                        <canvas id="fairnessTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+
+        <!-- 科室基尼系数仪表盘 -->
+        
+        <div class="section">
+            <h2 class="section-title">各科室公平性对比</h2>
+            <div class="charts-grid">
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">内科</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_1"></canvas>
+                            <div class="gauge-value" style="color: #ff4d4f">
+                                0.445
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #ff4d4f">
+                            55.5分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">7人</span>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">外科</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_2"></canvas>
+                            <div class="gauge-value" style="color: #ff4d4f">
+                                0.423
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #ff4d4f">
+                            57.7分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">7人</span>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">急诊科</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_3"></canvas>
+                            <div class="gauge-value" style="color: #faad14">
+                                0.344
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #faad14">
+                            65.6分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">5人</span>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">ICU</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_4"></canvas>
+                            <div class="gauge-value" style="color: #ff4d4f">
+                                0.479
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #ff4d4f">
+                            52.1分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">3人</span>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">妇产科</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_5"></canvas>
+                            <div class="gauge-value" style="color: #ff4d4f">
+                                0.542
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #ff4d4f">
+                            45.8分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">6人</span>
+                    </div>
+                </div>
+                
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">儿科</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_6"></canvas>
+                            <div class="gauge-value" style="color: #ff4d4f">
+                                0.500
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: #ff4d4f">
+                            50.0分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">2人</span>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+        
+
+        <!-- Top10 / Bottom10 排名 -->
+        <div class="section">
+            <h2 class="section-title">苦值排名</h2>
+            
+            <div class="dept-tabs">
+                <button class="dept-tab active" onclick="showDept('all')">全部</button>
+                
+                <button class="dept-tab" onclick="showDept('内科')">内科</button>
+                
+                <button class="dept-tab" onclick="showDept('外科')">外科</button>
+                
+                <button class="dept-tab" onclick="showDept('急诊科')">急诊科</button>
+                
+                <button class="dept-tab" onclick="showDept('ICU')">ICU</button>
+                
+                <button class="dept-tab" onclick="showDept('妇产科')">妇产科</button>
+                
+                <button class="dept-tab" onclick="showDept('儿科')">儿科</button>
+                
+            </div>
+            
+
+            <div id="dept-all" class="dept-content active">
+                <div class="charts-grid">
+                    <div>
+                        <h3 style="color: #ff4d4f; margin-bottom: 16px;">苦值最高 Top10</h3>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>科室</th>
+                                    <th>苦值</th>
+                                    <th>夜班</th>
+                                    <th>节假日</th>
+                                    <th>连班</th>
+                                    <th>请假</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N017</td>
+                                    <td>唐敏</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>75</td>
+                                    <td>25</td>
+                                    <td>219</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N016</td>
+                                    <td>周慧</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>70</td>
+                                    <td>22</td>
+                                    <td>200</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N003</td>
+                                    <td>赵慧</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>98</td>
+                                    <td>22</td>
+                                    <td>235</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">4</span></td>
+                                    <td>N008</td>
+                                    <td>赵军</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>90</td>
+                                    <td>19</td>
+                                    <td>224</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">5</span></td>
+                                    <td>N015</td>
+                                    <td>宋云</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>79</td>
+                                    <td>22</td>
+                                    <td>212</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">6</span></td>
+                                    <td>N030</td>
+                                    <td>许华</td>
+                                    <td>普通</td>
+                                    <td>
+                                        100.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 100.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>58</td>
+                                    <td>18</td>
+                                    <td>193</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">7</span></td>
+                                    <td>N011</td>
+                                    <td>何云</td>
+                                    <td>普通</td>
+                                    <td>
+                                        97.3
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 97.26027397260275%"></span>
+                                        </span>
+                                    </td>
+                                    <td>71</td>
+                                    <td>20</td>
+                                    <td>200</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">8</span></td>
+                                    <td>N010</td>
+                                    <td>宋艳</td>
+                                    <td>普通</td>
+                                    <td>
+                                        95.8
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 95.83333333333334%"></span>
+                                        </span>
+                                    </td>
+                                    <td>108</td>
+                                    <td>20</td>
+                                    <td>216</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">9</span></td>
+                                    <td>N025</td>
+                                    <td>邓志强</td>
+                                    <td>普通</td>
+                                    <td>
+                                        83.4
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 83.41968911917098%"></span>
+                                        </span>
+                                    </td>
+                                    <td>73</td>
+                                    <td>20</td>
+                                    <td>216</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">10</span></td>
+                                    <td>N004</td>
+                                    <td>刘杰</td>
+                                    <td>普通</td>
+                                    <td>
+                                        74.2
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: 74.16666666666667%"></span>
+                                        </span>
+                                    </td>
+                                    <td>88</td>
+                                    <td>21</td>
+                                    <td>246</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h3 style="color: #52c41a; margin-bottom: 16px;">苦值最低 Bottom10</h3>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>科室</th>
+                                    <th>苦值</th>
+                                    <th>夜班</th>
+                                    <th>节假日</th>
+                                    <th>连班</th>
+                                    <th>请假</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N013</td>
+                                    <td>韩志强</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>57</td>
+                                    <td>18</td>
+                                    <td>185</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N014</td>
+                                    <td>唐秀英</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>61</td>
+                                    <td>18</td>
+                                    <td>199</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N026</td>
+                                    <td>高娜</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>81</td>
+                                    <td>19</td>
+                                    <td>233</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">4</span></td>
+                                    <td>N021</td>
+                                    <td>谢梅</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>86</td>
+                                    <td>20</td>
+                                    <td>223</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">5</span></td>
+                                    <td>N023</td>
+                                    <td>张强</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>63</td>
+                                    <td>18</td>
+                                    <td>185</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">6</span></td>
+                                    <td>N022</td>
+                                    <td>刘丽华</td>
+                                    <td>普通</td>
+                                    <td>
+                                        0.0
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 0.0%"></span>
+                                        </span>
+                                    </td>
+                                    <td>57</td>
+                                    <td>14</td>
+                                    <td>181</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">7</span></td>
+                                    <td>N012</td>
+                                    <td>胡磊</td>
+                                    <td>普通</td>
+                                    <td>
+                                        1.6
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 1.5544041450777202%"></span>
+                                        </span>
+                                    </td>
+                                    <td>59</td>
+                                    <td>18</td>
+                                    <td>194</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">8</span></td>
+                                    <td>N005</td>
+                                    <td>邓强</td>
+                                    <td>普通</td>
+                                    <td>
+                                        6.3
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 6.302521008403361%"></span>
+                                        </span>
+                                    </td>
+                                    <td>54</td>
+                                    <td>18</td>
+                                    <td>196</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">9</span></td>
+                                    <td>N028</td>
+                                    <td>赵超</td>
+                                    <td>普通</td>
+                                    <td>
+                                        9.3
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 9.32642487046632%"></span>
+                                        </span>
+                                    </td>
+                                    <td>53</td>
+                                    <td>18</td>
+                                    <td>211</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">10</span></td>
+                                    <td>N029</td>
+                                    <td>张志强</td>
+                                    <td>普通</td>
+                                    <td>
+                                        15.1
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: 15.068493150684931%"></span>
+                                        </span>
+                                    </td>
+                                    <td>65</td>
+                                    <td>17</td>
+                                    <td>196</td>
+                                    <td>0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            
+            <div id="dept-内科" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">内科</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.445</strong> |
+                    公平性评分：<strong>55.5分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N017</td>
+                                    <td>唐敏</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N006</td>
+                                    <td>高云</td>
+                                    <td>62.6</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N020</td>
+                                    <td>梁丽</td>
+                                    <td>53.8</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N013</td>
+                                    <td>韩志强</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N005</td>
+                                    <td>邓强</td>
+                                    <td>6.3</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N001</td>
+                                    <td>郑华</td>
+                                    <td>25.2</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="dept-外科" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">外科</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.423</strong> |
+                    公平性评分：<strong>57.7分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N016</td>
+                                    <td>周慧</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N011</td>
+                                    <td>何云</td>
+                                    <td>97.3</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N007</td>
+                                    <td>王英</td>
+                                    <td>43.8</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N014</td>
+                                    <td>唐秀英</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N029</td>
+                                    <td>张志强</td>
+                                    <td>15.1</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N002</td>
+                                    <td>谢丽</td>
+                                    <td>26.0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="dept-急诊科" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">急诊科</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.344</strong> |
+                    公平性评分：<strong>65.6分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N003</td>
+                                    <td>赵慧</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N010</td>
+                                    <td>宋艳</td>
+                                    <td>95.8</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N004</td>
+                                    <td>刘杰</td>
+                                    <td>74.2</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N026</td>
+                                    <td>高娜</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N027</td>
+                                    <td>张娟</td>
+                                    <td>34.2</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N004</td>
+                                    <td>刘杰</td>
+                                    <td>74.2</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="dept-ICU" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">ICU</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.479</strong> |
+                    公平性评分：<strong>52.1分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N008</td>
+                                    <td>赵军</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N024</td>
+                                    <td>曹艳</td>
+                                    <td>39.1</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N021</td>
+                                    <td>谢梅</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N021</td>
+                                    <td>谢梅</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N024</td>
+                                    <td>曹艳</td>
+                                    <td>39.1</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N008</td>
+                                    <td>赵军</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="dept-妇产科" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">妇产科</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.542</strong> |
+                    公平性评分：<strong>45.8分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N015</td>
+                                    <td>宋云</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N025</td>
+                                    <td>邓志强</td>
+                                    <td>83.4</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">3</span></td>
+                                    <td>N019</td>
+                                    <td>孙志强</td>
+                                    <td>46.6</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 3</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N023</td>
+                                    <td>张强</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N012</td>
+                                    <td>胡磊</td>
+                                    <td>1.6</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">3</span></td>
+                                    <td>N028</td>
+                                    <td>赵超</td>
+                                    <td>9.3</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="dept-儿科" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">儿科</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>0.500</strong> |
+                    公平性评分：<strong>50.0分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top 2</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">1</span></td>
+                                    <td>N030</td>
+                                    <td>许华</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge top">2</span></td>
+                                    <td>N022</td>
+                                    <td>刘丽华</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom 2</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">1</span></td>
+                                    <td>N022</td>
+                                    <td>刘丽华</td>
+                                    <td>0.0</td>
+                                </tr>
+                                
+                                <tr>
+                                    <td><span class="rank-badge bottom">2</span></td>
+                                    <td>N030</td>
+                                    <td>许华</td>
+                                    <td>100.0</td>
+                                </tr>
+                                
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+
+        <div class="footer">
+            护理排班公平性量化器 | 数据仅供参考，请结合实际情况判断
+        </div>
+    </div>
+
+    <script>
+        // 苦值分布直方图
+        const burdenCtx = document.getElementById('burdenHistogram').getContext('2d');
+        const burdenLabels = ["0-10", "10-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70-80", "80-90", "90-100"];
+        const burdenData = [9, 1, 2, 3, 3, 1, 1, 1, 1, 8];
+
+        new Chart(burdenCtx, {
+            type: 'bar',
+            data: {
+                labels: burdenLabels,
+                datasets: [{
+                    label: '护士人数',
+                    data: burdenData,
+                    backgroundColor: burdenData.map(v => {
+                        if (v > 70) return 'rgba(255, 77, 79, 0.8)';
+                        if (v > 40) return 'rgba(250, 173, 20, 0.8)';
+                        return 'rgba(82, 196, 26, 0.8)';
+                    }),
+                    borderColor: burdenData.map(v => {
+                        if (v > 70) return 'rgb(255, 77, 79)';
+                        if (v > 40) return 'rgb(250, 173, 20)';
+                        return 'rgb(82, 196, 26)';
+                    }),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    title: {
+                        display: true,
+                        text: '苦值分分布（分值区间）',
+                        font: { size: 14 }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: '人数' }
+                    },
+                    x: {
+                        title: { display: true, text: '苦值分' }
+                    }
+                }
+            }
+        });
+
+        // 月度苦值趋势图
+        
+        (function() {
+            const trendMonths = ["1\u6708", "2\u6708", "3\u6708", "4\u6708", "5\u6708", "6\u6708", "7\u6708", "8\u6708", "9\u6708", "10\u6708", "11\u6708", "12\u6708"];
+            const trendAvgBurdens = [44.144144144144136, 42.13970837572059, 40.617559523809526, 38.81856540084389, 45.640254095620186, 54.75508905852415, 54.864583333333336, 25.653775322283614, 27.096491228070178, 48.52777777777779, 47.61772853185595, 40.04761904761904];
+            const trendFairnessScores = [72.21856484529297, 70.98709798556911, 70.6142761189473, 68.07246376811595, 71.70146265230875, 74.835318036596, 78.15011708119741, 49.456807848767646, 64.26135750512569, 66.79995638782131, 72.71734212397388, 69.05350772889417];
+
+            // 苦值趋势
+            const burdenTrendCtx = document.getElementById('burdenTrendChart').getContext('2d');
+            new Chart(burdenTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendMonths,
+                    datasets: [{
+                        label: '平均苦值',
+                        data: trendAvgBurdens,
+                        borderColor: '#1890ff',
+                        backgroundColor: 'rgba(24, 144, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '平均苦值' }
+                        },
+                        x: {
+                            title: { display: true, text: '月份' }
+                        }
+                    }
+                }
+            });
+
+            // 公平性评分趋势
+            const fairnessTrendCtx = document.getElementById('fairnessTrendChart').getContext('2d');
+            new Chart(fairnessTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendMonths,
+                    datasets: [{
+                        label: '公平性评分',
+                        data: trendFairnessScores,
+                        borderColor: '#52c41a',
+                        backgroundColor: 'rgba(82, 196, 26, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '公平性评分' }
+                        },
+                        x: {
+                            title: { display: true, text: '月份' }
+                        }
+                    }
+                }
+            });
+        })();
+        
+
+        // 科室基尼系数仪表盘
+        
+        (function() {
+            const ctx = document.getElementById('gauge_1').getContext('2d');
+            const gini = 0.4451038575667656;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+        (function() {
+            const ctx = document.getElementById('gauge_2').getContext('2d');
+            const gini = 0.42256902761104476;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+        (function() {
+            const ctx = document.getElementById('gauge_3').getContext('2d');
+            const gini = 0.3441095890410959;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+        (function() {
+            const ctx = document.getElementById('gauge_4').getContext('2d');
+            const gini = 0.47916666666666674;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+        (function() {
+            const ctx = document.getElementById('gauge_5').getContext('2d');
+            const gini = 0.5415770609318997;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+        (function() {
+            const ctx = document.getElementById('gauge_6').getContext('2d');
+            const gini = 0.5;
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        
+
+        // 科室切换
+        function showDept(dept) {
+            document.querySelectorAll('.dept-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.dept-tab').forEach(el => el.classList.remove('active'));
+
+            document.getElementById('dept-' + dept).classList.add('active');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>

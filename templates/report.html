@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>护理排班公平性报告 - {{ department }}</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1890ff 0%, #096dd9 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+
+        .header .subtitle {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .stat-card .label {
+            color: #666;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #1890ff;
+        }
+
+        .stat-card .value.warning {
+            color: #faad14;
+        }
+
+        .stat-card .value.danger {
+            color: #ff4d4f;
+        }
+
+        .stat-card .value.success {
+            color: #52c41a;
+        }
+
+        .stat-card .unit {
+            font-size: 14px;
+            color: #999;
+            margin-left: 4px;
+        }
+
+        .section {
+            background: white;
+            border-radius: 10px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .gauge-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+        }
+
+        .gauge-wrapper {
+            position: relative;
+            width: 220px;
+            height: 140px;
+        }
+
+        .gauge-wrapper canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .gauge-value {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        .gauge-label {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .ranking-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .ranking-table th {
+            background: #fafafa;
+            padding: 12px 16px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e8e8e8;
+        }
+
+        .ranking-table td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .ranking-table tr:hover {
+            background: #fafafa;
+        }
+
+        .rank-badge {
+            display: inline-block;
+            width: 28px;
+            height: 28px;
+            line-height: 28px;
+            text-align: center;
+            border-radius: 50%;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .rank-badge.top {
+            background: #fff1f0;
+            color: #ff4d4f;
+        }
+
+        .rank-badge.bottom {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+
+        .score-bar {
+            display: inline-block;
+            width: 100px;
+            height: 8px;
+            background: #f0f0f0;
+            border-radius: 4px;
+            overflow: hidden;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+
+        .score-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .score-bar-fill.high {
+            background: linear-gradient(90deg, #ff4d4f, #ff7875);
+        }
+
+        .score-bar-fill.medium {
+            background: linear-gradient(90deg, #faad14, #ffc53d);
+        }
+
+        .score-bar-fill.low {
+            background: linear-gradient(90deg, #52c41a, #73d13d);
+        }
+
+        .dept-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .dept-tab {
+            padding: 8px 16px;
+            border: 1px solid #d9d9d9;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+        }
+
+        .dept-tab:hover {
+            border-color: #1890ff;
+            color: #1890ff;
+        }
+
+        .dept-tab.active {
+            background: #1890ff;
+            border-color: #1890ff;
+            color: white;
+        }
+
+        .dept-content {
+            display: none;
+        }
+
+        .dept-content.active {
+            display: block;
+        }
+
+        .breakdown-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #f0f0f0;
+        }
+
+        .breakdown-item:last-child {
+            border-bottom: none;
+        }
+
+        .footer {
+            text-align: center;
+            color: #999;
+            font-size: 12px;
+            padding: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .stat-card .value {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部信息 -->
+        <div class="header">
+            <h1>护理排班公平性报告</h1>
+            <div class="subtitle">
+                生成时间：{{ generate_time }} |
+                数据范围：{{ total_nurses }} 名护士，{{ total_records }} 条记录 |
+                {% if departments|length == 1 %}
+                科室：{{ departments[0] }}
+                {% else %}
+                共 {{ departments|length }} 个科室
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 整体统计 -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="label">整体基尼系数</div>
+                <div class="value {% if overall_gini > 0.4 %}danger{% elif overall_gini > 0.2 %}warning{% else %}success{% endif %}">
+                    {{ "%.3f"|format(overall_gini) }}
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="label">综合公平性评分</div>
+                <div class="value {% if overall_fairness_score < 60 %}danger{% elif overall_fairness_score < 80 %}warning{% else %}success{% endif %}">
+                    {{ "%.1f"|format(overall_fairness_score) }}<span class="unit">分</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="label">护士总人数</div>
+                <div class="value">{{ total_nurses }}</div>
+            </div>
+            <div class="stat-card">
+                <div class="label">平均苦值</div>
+                <div class="value">{{ "%.1f"|format(average_burden) }}</div>
+            </div>
+        </div>
+
+        <!-- 苦值分布直方图 -->
+        <div class="section">
+            <h2 class="section-title">苦值分布</h2>
+            <div class="chart-container" style="height: 350px;">
+                <canvas id="burdenHistogram"></canvas>
+            </div>
+        </div>
+
+        <!-- 月度苦值趋势 -->
+        {% if has_trend_data %}
+        <div class="section">
+            <h2 class="section-title">月度苦值趋势</h2>
+            <div class="charts-grid">
+                <div>
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">月度平均苦值趋势</h3>
+                    <div class="chart-container" style="height: 300px;">
+                        <canvas id="burdenTrendChart"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">月度公平性评分趋势</h3>
+                    <div class="chart-container" style="height: 300px;">
+                        <canvas id="fairnessTrendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 科室基尼系数仪表盘 -->
+        {% if departments|length > 1 %}
+        <div class="section">
+            <h2 class="section-title">各科室公平性对比</h2>
+            <div class="charts-grid">
+                {% for dept in department_analyses %}
+                <div class="chart-container">
+                    <h3 style="text-align: center; margin-bottom: 16px; color: #333;">{{ dept.department }}</h3>
+                    <div class="gauge-container">
+                        <div class="gauge-wrapper">
+                            <canvas id="gauge_{{ loop.index }}"></canvas>
+                            <div class="gauge-value" style="color: {% if dept.gini_coefficient > 0.4 %}#ff4d4f{% elif dept.gini_coefficient > 0.2 %}#faad14{% else %}#52c41a{% endif %}">
+                                {{ "%.3f"|format(dept.gini_coefficient) }}
+                            </div>
+                            <div class="gauge-label">基尼系数</div>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-top: 12px;">
+                        <span style="color: #666;">公平性评分：</span>
+                        <span style="font-weight: bold; color: {% if dept.fairness_score < 60 %}#ff4d4f{% elif dept.fairness_score < 80 %}#faad14{% else %}#52c41a{% endif %}">
+                            {{ "%.1f"|format(dept.fairness_score) }}分
+                        </span>
+                        <span style="color: #999; margin-left: 12px;">{{ dept.total_nurses }}人</span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Top10 / Bottom10 排名 -->
+        <div class="section">
+            <h2 class="section-title">苦值排名</h2>
+            {% if departments|length > 1 %}
+            <div class="dept-tabs">
+                <button class="dept-tab active" onclick="showDept('all')">全部</button>
+                {% for dept in department_analyses %}
+                <button class="dept-tab" onclick="showDept('{{ dept.department }}')">{{ dept.department }}</button>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div id="dept-all" class="dept-content active">
+                <div class="charts-grid">
+                    <div>
+                        <h3 style="color: #ff4d4f; margin-bottom: 16px;">苦值最高 Top{{ top_n|default(10) }}</h3>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>科室</th>
+                                    <th>苦值</th>
+                                    <th>夜班</th>
+                                    <th>节假日</th>
+                                    <th>连班</th>
+                                    <th>请假</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for nurse in top_burden_nurses %}
+                                <tr>
+                                    <td><span class="rank-badge top">{{ loop.index }}</span></td>
+                                    <td>{{ nurse.nurse_id }}</td>
+                                    <td>{{ nurse.nurse_name }}</td>
+                                    <td>{{ nurse.department }}</td>
+                                    <td>
+                                        {{ "%.1f"|format(nurse.normalized_score) }}
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill high" style="width: {{ nurse.normalized_score }}%"></span>
+                                        </span>
+                                    </td>
+                                    <td>{{ nurse.night_shift_count }}</td>
+                                    <td>{{ nurse.holiday_shift_count }}</td>
+                                    <td>{{ nurse.consecutive_shift_count }}</td>
+                                    <td>{{ nurse.leave_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h3 style="color: #52c41a; margin-bottom: 16px;">苦值最低 Bottom{{ bottom_n|default(10) }}</h3>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>排名</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>科室</th>
+                                    <th>苦值</th>
+                                    <th>夜班</th>
+                                    <th>节假日</th>
+                                    <th>连班</th>
+                                    <th>请假</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for nurse in bottom_burden_nurses %}
+                                <tr>
+                                    <td><span class="rank-badge bottom">{{ loop.index }}</span></td>
+                                    <td>{{ nurse.nurse_id }}</td>
+                                    <td>{{ nurse.nurse_name }}</td>
+                                    <td>{{ nurse.department }}</td>
+                                    <td>
+                                        {{ "%.1f"|format(nurse.normalized_score) }}
+                                        <span class="score-bar">
+                                            <span class="score-bar-fill low" style="width: {{ nurse.normalized_score }}%"></span>
+                                        </span>
+                                    </td>
+                                    <td>{{ nurse.night_shift_count }}</td>
+                                    <td>{{ nurse.holiday_shift_count }}</td>
+                                    <td>{{ nurse.consecutive_shift_count }}</td>
+                                    <td>{{ nurse.leave_count }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            {% for dept in department_analyses %}
+            <div id="dept-{{ dept.department }}" class="dept-content">
+                <h3 style="color: #333; margin-bottom: 16px;">{{ dept.department }}</h3>
+                <p style="color: #666; margin-bottom: 16px;">
+                    基尼系数：<strong>{{ "%.3f"|format(dept.gini_coefficient) }}</strong> |
+                    公平性评分：<strong>{{ "%.1f"|format(dept.fairness_score) }}分</strong>
+                </p>
+                <div class="charts-grid">
+                    <div>
+                        <h4 style="color: #ff4d4f; margin-bottom: 12px;">Top {{ dept.top_burden_nurses|length }}</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for nurse in dept.top_burden_nurses %}
+                                <tr>
+                                    <td><span class="rank-badge top">{{ loop.index }}</span></td>
+                                    <td>{{ nurse.nurse_id }}</td>
+                                    <td>{{ nurse.nurse_name }}</td>
+                                    <td>{{ "%.1f"|format(nurse.normalized_score) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <h4 style="color: #52c41a; margin-bottom: 12px;">Bottom {{ dept.bottom_burden_nurses|length }}</h4>
+                        <table class="ranking-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>工号</th>
+                                    <th>姓名</th>
+                                    <th>苦值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for nurse in dept.bottom_burden_nurses %}
+                                <tr>
+                                    <td><span class="rank-badge bottom">{{ loop.index }}</span></td>
+                                    <td>{{ nurse.nurse_id }}</td>
+                                    <td>{{ nurse.nurse_name }}</td>
+                                    <td>{{ "%.1f"|format(nurse.normalized_score) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="footer">
+            护理排班公平性量化器 | 数据仅供参考，请结合实际情况判断
+        </div>
+    </div>
+
+    <script>
+        // 苦值分布直方图
+        const burdenCtx = document.getElementById('burdenHistogram').getContext('2d');
+        const burdenLabels = {{ burden_labels | tojson }};
+        const burdenData = {{ burden_values | tojson }};
+
+        new Chart(burdenCtx, {
+            type: 'bar',
+            data: {
+                labels: burdenLabels,
+                datasets: [{
+                    label: '护士人数',
+                    data: burdenData,
+                    backgroundColor: burdenData.map(v => {
+                        if (v > 70) return 'rgba(255, 77, 79, 0.8)';
+                        if (v > 40) return 'rgba(250, 173, 20, 0.8)';
+                        return 'rgba(82, 196, 26, 0.8)';
+                    }),
+                    borderColor: burdenData.map(v => {
+                        if (v > 70) return 'rgb(255, 77, 79)';
+                        if (v > 40) return 'rgb(250, 173, 20)';
+                        return 'rgb(82, 196, 26)';
+                    }),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    title: {
+                        display: true,
+                        text: '苦值分分布（分值区间）',
+                        font: { size: 14 }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: '人数' }
+                    },
+                    x: {
+                        title: { display: true, text: '苦值分' }
+                    }
+                }
+            }
+        });
+
+        // 月度苦值趋势图
+        {% if has_trend_data %}
+        (function() {
+            const trendMonths = {{ trend_months | tojson }};
+            const trendAvgBurdens = {{ trend_avg_burdens | tojson }};
+            const trendFairnessScores = {{ trend_fairness_scores | tojson }};
+
+            // 苦值趋势
+            const burdenTrendCtx = document.getElementById('burdenTrendChart').getContext('2d');
+            new Chart(burdenTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendMonths,
+                    datasets: [{
+                        label: '平均苦值',
+                        data: trendAvgBurdens,
+                        borderColor: '#1890ff',
+                        backgroundColor: 'rgba(24, 144, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: '平均苦值' }
+                        },
+                        x: {
+                            title: { display: true, text: '月份' }
+                        }
+                    }
+                }
+            });
+
+            // 公平性评分趋势
+            const fairnessTrendCtx = document.getElementById('fairnessTrendChart').getContext('2d');
+            new Chart(fairnessTrendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendMonths,
+                    datasets: [{
+                        label: '公平性评分',
+                        data: trendFairnessScores,
+                        borderColor: '#52c41a',
+                        backgroundColor: 'rgba(82, 196, 26, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100,
+                            title: { display: true, text: '公平性评分' }
+                        },
+                        x: {
+                            title: { display: true, text: '月份' }
+                        }
+                    }
+                }
+            });
+        })();
+        {% endif %}
+
+        // 科室基尼系数仪表盘
+        {% for dept in department_analyses %}
+        (function() {
+            const ctx = document.getElementById('gauge_{{ loop.index }}').getContext('2d');
+            const gini = {{ dept.gini_coefficient }};
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [gini, 1 - gini],
+                        backgroundColor: [
+                            gini > 0.4 ? '#ff4d4f' : gini > 0.2 ? '#faad14' : '#52c41a',
+                            '#f0f0f0'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        })();
+        {% endfor %}
+
+        // 科室切换
+        function showDept(dept) {
+            document.querySelectorAll('.dept-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.dept-tab').forEach(el => el.classList.remove('active'));
+
+            document.getElementById('dept-' + dept).classList.add('active');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>

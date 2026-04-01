@@ -1,0 +1,37 @@
+# 护理排班公平性量化器 - 默认配置
+# 苦值权重配置
+
+burden_weights:
+  # 夜班权重（每夜班加 this 分）
+  night_shift_weight: 3.0
+  # 节假日权重（每节假日班加 this 分）
+  holiday_weight: 2.0
+  # 连班惩罚系数（每连班加 this 分）
+  consecutive_penalty: 1.5
+  # 请假扣除系数（每请假扣 this 分）
+  leave_deduction: 0.5
+  # 连续夜班惩罚系数（连续第3天起每多1天加 this 分）
+  continuous_night_penalty: 0.5
+  # 周末权重（每周末班加 this 分）
+  weekend_weight: 1.5
+
+# 科室系数（特殊科室加权）
+department_multipliers:
+  "ICU": 1.3
+  "急诊": 1.4
+  "手术室": 1.2
+  "普通": 1.0
+
+# 节假日定义（农历节日需每年更新）
+holidays:
+  fixed:
+    - "01-01"  # 元旦
+    - "05-01"  # 劳动节
+    - "10-01"  # 国庆节
+    - "10-02"  # 国庆节次日
+    - "10-03"  # 国庆节第三天
+  variable:
+    - "春节"   # 农历正月初一（需每年配置具体日期）
+    - "清明节" # 清明当日（需每年配置）
+    - "端午节" # 端午当日（需每年配置）
+    - "中秋节" # 中秋当日（需每年配置）
